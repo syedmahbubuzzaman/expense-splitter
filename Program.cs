@@ -4,17 +4,25 @@ namespace ExpenseSplitter;
 
 public static class Program
 {
-    private const string Usage = "Usage: dotnet run -- <total> <people>";
+    private const string Usage = "Usage: dotnet run -- <total> <people> [tipPercent]";
 
     public static int Main(string[] args)
     {
-        if (args.Length != 2
-            || !TryParseMoney(args[0], out var total)
+        var tipPercent = 0m;
+        if (args.Length is < 2 or > 3
+            || !TryParseMoney(args[0], out var bill)
             || !int.TryParse(args[1], NumberStyles.None, CultureInfo.InvariantCulture, out var people)
-            || people < 1)
+            || people < 1
+            || (args.Length == 3 && !TryParsePercent(args[2], out tipPercent)))
         {
             Console.Error.WriteLine(Usage);
             return 1;
+        }
+
+        var total = AddTip(bill, tipPercent);
+        if (tipPercent > 0)
+        {
+            Console.WriteLine($"Total with tip: {Format(total)}");
         }
 
         var shares = SplitEvenly(total, people);
@@ -24,6 +32,17 @@ public static class Program
         }
 
         return 0;
+    }
+
+    /// <summary>
+    /// Adds a percentage tip to the bill and rounds the result to the nearest cent.
+    /// </summary>
+    public static decimal AddTip(decimal bill, decimal tipPercent)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(bill);
+        ArgumentOutOfRangeException.ThrowIfNegative(tipPercent);
+
+        return decimal.Round(bill * (1 + tipPercent / 100), 2, MidpointRounding.AwayFromZero);
     }
 
     /// <summary>
@@ -47,6 +66,10 @@ public static class Program
         decimal.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out value)
         && value <= 1_000_000m
         && decimal.Round(value, 2) == value;
+
+    private static bool TryParsePercent(string text, out decimal value) =>
+        decimal.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out value)
+        && value <= 100m;
 
     private static string Format(decimal value) =>
         value.ToString("0.00", CultureInfo.InvariantCulture);
